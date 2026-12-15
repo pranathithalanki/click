@@ -3,7 +3,7 @@ import { digitalLogic } from '../datasets/digitalLogic'
 import type { Session } from '../models/schemas'
 
 // Hand-routed lanes for the curated graph, rooted at the bottom.
-const slots: Record<string, number[]> = {
+const curated: Record<string, number[]> = {
   updown: [310, 55],
   sync: [310, 137],
   next: [310, 219],
@@ -29,16 +29,38 @@ const marks: Record<string, string> = {
   inconclusive: '…',
 }
 export function Tree({
+  dataset,
   selected,
   status,
   select,
   session,
 }: {
+  dataset: typeof digitalLogic
   selected: string
   status: (id: string) => string
   select: (id: string) => void
   session?: Session
 }) {
+  const custom = dataset !== digitalLogic
+  const slots: Record<string, number[]> = custom ? {} : curated
+  let width = 620,
+    height = 770
+  if (custom) {
+    const depths = new Map<string, number>()
+    for (const c of dataset.graph.concepts) {
+      depths.set(c.id, Math.max(0, ...c.prerequisiteIds.map((p) => depths.get(p)! + 1)))
+    }
+    const rows = Array.from({ length: Math.max(...depths.values()) + 1 }, (_, i) =>
+      dataset.graph.concepts.filter((c) => depths.get(c.id) === i),
+    )
+    width = Math.max(620, ...rows.map((row) => row.length * 170))
+    height = Math.max(400, rows.length * 145)
+    rows.forEach((row, i) =>
+      row.forEach((c, j) => {
+        slots[c.id] = [((j + 0.5) * width) / row.length, height - ((i + 0.5) * height) / rows.length]
+      }),
+    )
+  }
   const [zoom, setZoom] = useState(1)
   const [list, setList] = useState(false)
   const view = useRef<HTMLDivElement>(null)
@@ -91,17 +113,21 @@ export function Tree({
       <div className="viewport" ref={view} tabIndex={0} aria-label="Concepts">
         <div
           className={list ? 'list' : 'map'}
-          style={list ? {} : { width: 620 * zoom, height: 770 * zoom, fontSize: 14 * zoom }}
+          style={list ? {} : { width: width * zoom, height: height * zoom, fontSize: 14 * zoom }}
         >
           {!list && (
-            <svg viewBox="0 0 620 770" aria-hidden="true">
-              <path fill="#e0eddb" d="M310 0L125 250H182L30 495H104L0 748H620L510 495H585L445 250H500Z" />
+            <svg viewBox={'0 0 ' + width + ' ' + height} aria-hidden="true">
+              <path
+                transform={'scale(' + width / 620 + ' ' + height / 770 + ')'}
+                fill="#e0eddb"
+                d="M310 0L125 250H182L30 495H104L0 748H620L510 495H585L445 250H500Z"
+              />
               <defs>
                 <marker id="tip" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
                   <path fill="#355c45" d="M0 0L5 2.5L0 5Z" />
                 </marker>
               </defs>
-              {digitalLogic.graph.edges.map(({ prerequisite: a, dependent: b }) => {
+              {dataset.graph.edges.map(({ prerequisite: a, dependent: b }) => {
                 const [x, y] = slots[a],
                   [u, v] = slots[b]
                 const lane: Record<string, string> = {
@@ -112,10 +138,12 @@ export function Tree({
                   clockff: 'L487 512L406 418',
                   binarystate: 'L124 400V336',
                 }
-                const path = lane[a + b] ?? 'L' + u + ' ' + (v + 35)
+                const path = custom
+                  ? 'C' + x + ' ' + (y - 80) + ' ' + u + ' ' + (v + 85) + ' ' + u + ' ' + (v + 45)
+                  : (lane[a + b] ?? 'L' + u + ' ' + (v + 35))
                 return (
                   <path
-                    key={a + b}
+                    key={a + ':' + b}
                     d={'M' + x + ' ' + y + path}
                     markerEnd="url(#tip)"
                     fill="none"
@@ -131,7 +159,7 @@ export function Tree({
               })}
             </svg>
           )}
-          {digitalLogic.graph.concepts.map((c) => {
+          {dataset.graph.concepts.map((c) => {
             const state = status(c.id)
             const [x, y] = slots[c.id]
             return (
@@ -157,7 +185,7 @@ export function Tree({
         <p>
           <b>Investigation order</b> ·{' '}
           {[...session.visited, ...(current && !session.visited.includes(current) ? [current] : [])]
-            .map((id) => digitalLogic.graph.concepts.find((c) => c.id === id)?.title)
+            .map((id) => dataset.graph.concepts.find((c) => c.id === id)?.title)
             .join(' › ')}
         </p>
       )}

@@ -330,16 +330,14 @@ export function Home({ desk, demo }: { desk: () => void; demo: () => void }) {
         ))}
         <h3>How does Click work?</h3>
         <p>
-          Today, curated questions and a prerequisite graph guide each offline check. In Phase 4, AI will help
-          turn your materials into concepts and evaluate written answers. The graph will still guide the
-          investigation.
+          Study curated questions offline or build a tree with Gemini from your lecture notes. Click follows prerequisites to guide your next check.
         </p>
       </section>
     </>
   )
 }
 
-export function Desk({ open }: { open: () => void }) {
+export function Desk({ open,children }: { open: () => void,children:React.ReactNode }) {
   return (
     <>
       <h1>Santa’s Study Desk</h1>
@@ -355,30 +353,8 @@ export function Desk({ open }: { open: () => void }) {
           </p>
           <button onClick={open}>Open Knowledge Tree →</button>
         </article>
-        <MaterialInput />
+        {children}
       </div>
     </>
-  )
-}
-function MaterialInput() {
-  return (
-    <section className="paper">
-      <h2>Bring your own material</h2>
-      <p>Coming in Phase 4 with AI and PDF extraction. These inputs are disabled. Nothing is uploaded.</p>
-      <fieldset disabled>
-        <label>
-          Topic
-          <input type="text" placeholder="e.g. Operating systems" />
-        </label>
-        <label>
-          Study notes
-          <textarea rows={4} placeholder="Your lecture notes" />
-        </label>
-        <label className="upload">
-          Upload a PDF
-          <input type="file" accept=".pdf" />
-        </label>
-      </fieldset>
-    </section>
   )
 }

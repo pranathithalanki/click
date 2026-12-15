@@ -25,7 +25,9 @@ function validSession(session: Session, dataset?: Dataset) {
   if (status === 'revisiting' && prompt?.question.conceptId !== session.targetId) return false
   if (!history.every(({ question, evidence }) => evidence.sessionId === session.id &&
       evidence.questionId === question.id && evidence.conceptId === question.conceptId &&
-      question.choices.some(choice => choice.id === evidence.choiceId))) return false
+      (question.written ? (evidence.choiceId === 'written' && !!evidence.answer ||
+        evidence.choiceId === 'skip' && evidence.confidence === 0 && evidence.score === 0) :
+        question.choices.some(choice => choice.id === evidence.choiceId)))) return false
   if (!dataset) return true
   for (const step of [...history, ...(prompt ? [prompt] : [])]) {
     if (step.from && !dataset.graph.edges.some(edge =>

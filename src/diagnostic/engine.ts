@@ -2,6 +2,10 @@ import type { GraphIndex } from '../graph/graph'
 import { defaultMastery, estimateMastery } from '../mastery/mastery'
 import { evidenceSchema, type Dataset, type Evaluation, type Evidence, type Session } from '../models/schemas'
 
+export const skippedEvaluation: Evaluation = {
+  score: 0, confidence: 0, feedback: 'Question skipped. No mastery evidence added.', misconceptions: [], missingIdeas: [],
+}
+
 export function createDiagnosticEngine(graph: GraphIndex, lessons: Dataset['lessons']) {
   for (const id of graph.concepts.keys()) {
     const lesson = lessons[id]
@@ -113,10 +117,12 @@ export function createDiagnosticEngine(graph: GraphIndex, lessons: Dataset['less
   function record(session: Session, choiceId: string, evaluation: Evaluation, timestamp: string,
     previous: readonly Evidence[] = []): Session {
     const prompt = session.prompt
-    if (!prompt || !prompt.question.choices.some(choice => choice.id === choiceId)) throw new Error('No matching active question.')
+    if (!prompt || (!prompt.question.written && !prompt.question.choices.some(choice => choice.id === choiceId))) throw new Error('No matching active question.')
+    const skipped = prompt.question.written && choiceId === ''
     const evidence = evidenceSchema.parse({
-      ...evaluation, sessionId: session.id, conceptId: prompt.question.conceptId,
-      questionId: prompt.question.id, choiceId, kind: prompt.kind, timestamp,
+      ...(skipped ? skippedEvaluation : evaluation), sessionId: session.id, conceptId: prompt.question.conceptId,
+      questionId: prompt.question.id, choiceId: prompt.question.written ? (skipped ? 'skip' : 'written') : choiceId,
+      answer: prompt.question.written && !skipped ? choiceId : undefined, kind: prompt.kind, timestamp,
     })
     const next = { ...session, history: [...session.history, { ...prompt, evidence }] }
     if (session.status === 'investigating') {

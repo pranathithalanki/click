@@ -17,7 +17,8 @@ async function run() {
     const shot = async (name) => {
       await p.evaluate(() => document.fonts.ready)
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name)
-      await p.screenshot({ path: 'artifacts/screenshots/' + name + '.png', fullPage: true })
+      if (!process.env.SKIP_CAPTURES)
+        await p.screenshot({ path: 'artifacts/screenshots/' + name + '.png', fullPage: true })
       console.log(name)
     }
     const answer = async (n) => {

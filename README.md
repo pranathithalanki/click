@@ -2,6 +2,14 @@
 
 Click. investigates learning gaps by asking about a target concept, checking relevant prerequisites, and offering practice and reassessment. The offline Christmas Edition uses manually curated Digital Logic Design content and runs without API credentials.
 
+## Study a lecture tonight
+
+In the project root, copy .env.example to .env.local if needed. Set GEMINI_API_KEY to your own Google AI Studio key. GEMINI_MODEL defaults to gemini-3.1-flash-lite. Never use a VITE_ prefix for secrets. Run npm.cmd run dev and use the localhost address printed by Vite. Restart after changing credentials.
+
+Study Desk accepts a text PDF up to 25 MB or pasted notes. Check extracted equations, edit or highlight a section and choose Keep highlighted text only. Send 80 to 45,000 characters using Build my study tree. Google receives this text and focus, then relevant question context and each submitted answer. Do not send private material. Generated explanations and grading may be wrong. Verify against the lecture. Scans need OCR elsewhere.
+
+Select an ornament and use Study now or Start diagnostic. Questions allow simpler explanations or skipping. Use Study Sprint for a time-boxed plan. Saved lectures and written answers remain in this browser on this origin. Reset progress affects the current tree only. The local API requires the Vite server, not a standalone copy of dist.
+
 ## Run locally
 
 Use Node.js 22.12 or newer. From the repository root, run:
@@ -11,7 +19,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open the local URL printed by Vite. PowerShell commands use `npm.cmd`. In other shells, use `npm`. There are no required environment variables. The first installation needs access to the npm registry or a complete cached dependency set.
+Open the local URL printed by Vite. PowerShell commands use `npm.cmd`. In other shells, use `npm`. The offline demo needs no environment variables. The first installation needs access to the npm registry or a complete cached dependency set.
 
 ```powershell
 npm.cmd test
@@ -44,7 +52,7 @@ To test an alternate path, reset progress before the run so the original questio
 
 ## Current limits
 
-The local provider scores curated choices against explicit rubrics. Scores are educational heuristics. Progress stays in the browser for the current origin. The Knowledge Tree can resume the latest session and displays history from prior sessions. The Study Desk shows disabled custom inputs pending Phase 4. PDF extraction, AI, authentication and public deployment are outside this build.
+The local provider scores curated choices against explicit rubrics. Scores are educational heuristics. Progress stays in the browser for the current origin. The Knowledge Tree can resume the latest session and displays history from prior sessions. The offline demo is independent of the optional Gemini lecture mode below.
 
 ## Christmas Edition
 
@@ -57,3 +65,4 @@ Study Sprint accepts a time budget, multiple targets and adjustable exam priorit
 ## Browser QA
 
 After building, run `node scripts/journey.cjs` with Playwright available to Node and its Chromium browser installed. Optionally set CHROME_PATH to a compatible Chrome executable. The test uses a fresh browser profile, intercepts localhost requests to serve dist files, and writes real captures to [artifacts/screenshots](artifacts/screenshots). Playwright is optional external QA tooling. See BUILD_STATUS.md for results and dependency advisories.
+

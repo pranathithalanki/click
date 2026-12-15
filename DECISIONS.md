@@ -25,3 +25,10 @@ The test bodies ran under Node's test runner using a temporary adapter for Vites
 - A target that receives a gift now uses its alternate diagnostic for the subsequent revisit, avoiding an immediate duplicate reassessment. Other targets still receive their reassessment prompt. Ranking, evidence thresholds and scheduling are unchanged.
 - Winter.tsx contains Mochi, the scene, reusable decorations and disabled MaterialInput. Local Fontsource variable fonts and CSS tokens keep rendering independent of remote services. CSS respects reduced motion.
 - Phase 4 can attach material validation, extraction and consent to MaterialInput and implement AssessmentProvider through a server boundary. Validate generated datasets and provider responses before entering the engine. Keep the curated lesson available independently.
+
+## Phase 4 local study
+
+- Vite dev and preview middleware serve /api/study for same-origin localhost JSON requests. Only the server reads GEMINI_API_KEY and GEMINI_MODEL. Requests use bounded payloads, a timeout, concurrent duplicate coalescing and Zod validation. No public hosting configuration is supplied.
+- PDF.js runs in the browser. Generation sends the reviewed text and focus once for the course, beginner lessons, worked examples and three questions per concept. Marking sends only the selected question, objective, summary, example and written answer. No original PDF or raw extraction is stored by Click.
+- Generated topics use one-based earlier prerequisite positions. Conversion deduplicates links, checks the DAG and reuses the engine, mastery estimator and planner. The tree uses depth layers. Skips consume a question with zero confidence and are excluded from scored history aggregates.
+- Lecture trees are saved under click.lectures.v1, with separate progress keys by UUID. The curated demo retains the original click.progress key. Four diagnostic prompts default for lectures, and all lecture topics are initially targeted for planning.

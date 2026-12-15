@@ -15,14 +15,16 @@ export const choiceSchema = z.object({
   id, text: id, score: unit, feedback: id, misconceptions: texts, missingIdeas: texts,
 })
 export const questionSchema = z.object({
-  id, conceptId: id, prompt: id, competencies: texts, choices: z.array(choiceSchema).min(2),
+  id, conceptId: id, prompt: id, competencies: texts, choices: z.array(choiceSchema), written: z.literal(true).optional(),
   prerequisiteFocus: z.array(z.object({ choiceId: id, conceptIds: ids })),
-}).refine(question => new Set(question.choices.map(choice => choice.id)).size === question.choices.length)
+}).refine(question => question.written ? question.choices.length === 0 :
+  question.choices.length >= 2 && new Set(question.choices.map(choice => choice.id)).size === question.choices.length)
 export const evaluationSchema = z.object({
   score: unit, confidence: unit, feedback: id, misconceptions: texts, missingIdeas: texts,
 })
 export const evidenceSchema = evaluationSchema.extend({
   sessionId: id, questionId: id, conceptId: id, choiceId: id,
+  answer: z.string().trim().min(1).max(3000).optional(),
   kind: z.enum(['diagnostic', 'reassessment', 'target-revisit']), timestamp: z.iso.datetime(),
 })
 export const assessmentSchema = z.object({ question: questionSchema, evidence: evidenceSchema, reason: id, from: id.optional() })

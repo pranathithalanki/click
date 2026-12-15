@@ -32,3 +32,7 @@ The full npm audit reported one moderate and two critical findings in the Vitest
 ## Next phases
 
 Phase 4 can add validated custom material processing, PDF extraction, a server-side AI provider, generated graph layout, references and explicit fallback. The current lesson uses local structured choices only. Sprint ticks are temporary. Phase 5 includes broader accessibility and browser coverage, release preparation and submission documents. Nothing was pushed or deployed.
+
+## Phase 4 exam workflow update
+
+Local PDF extraction, text selection, Gemini generation and marking, generated graph layout, written-answer history, explanations, skip and lecture planning implemented. This supersedes the Phase 3 disabled-input description. Tested a Chrome-created PDF and missing-key response locally. Browser journey used mocked study responses. Server tests used injected responses. Live Gemini is unverified because credentials were absent. Use .env.local and npm.cmd run dev as described in README.md.

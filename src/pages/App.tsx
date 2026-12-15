@@ -1,3 +1,8 @@
+import { Material } from '../components/Material'
+import { ask } from '../ai/client'
+import { courseSchema, makeDataset, gradeSchema, type Course } from '../ai/study'
+import { skippedEvaluation } from '../diagnostic/engine'
+import { z } from 'zod'
 import { Home, Desk, Lights, Mochi, Parcel } from '../components/Winter'
 import { Tree } from '../components/Tree'
 import { useRef, useState } from 'react'
@@ -17,19 +22,110 @@ import {
 } from '../persistence/progress'
 import { createStudyPlan } from '../planning/studyPlan'
 
-const graph = indexGraph(digitalLogic.graph)
-const engine = createDiagnosticEngine(graph, digitalLogic.lessons)
-const concepts = digitalLogic.graph.concepts
-const title = (id: string) => graph.concepts.get(id)?.title ?? id
-const storage: ProgressStorage = {
-  getItem: (key) => window.localStorage.getItem(key),
-  setItem: (key, value) => window.localStorage.setItem(key, value),
-  removeItem: (key) => window.localStorage.removeItem(key),
+const libraryKey = 'click.lectures.v1'
+const librarySchema = z.array(z.object({ id: z.string().uuid(), course: courseSchema }))
+type Library = z.infer<typeof librarySchema>
+function loadLibrary() {
+  try {
+    const library = librarySchema.parse(JSON.parse(localStorage.getItem(libraryKey) ?? '[]'))
+    const id = localStorage.getItem('click.active')
+    return { library, id: library.find((item) => item.id === id)?.id ?? '', issue: '' }
+  } catch {
+    return {
+      library: [],
+      id: '',
+      issue: 'Lecture storage is unavailable or invalid. Offline study is still available.',
+    }
+  }
 }
 
 export function App() {
+  const [initial] = useState(loadLibrary)
+  const [library, setLibrary] = useState<Library>(initial.library)
+  const [id, setId] = useState(initial.id)
+  const [notice, setNotice] = useState(initial.issue)
+  const [entry, setEntry] = useState(initial.id ? 2 : 0)
+  function switchTo(next: string) {
+    try {
+      localStorage.setItem('click.active', next)
+    } catch {
+      setNotice('Unable to remember the selected tree.')
+    }
+    setEntry(2)
+    setId(next)
+  }
+  function save(course: Course) {
+    const item = { id: crypto.randomUUID(), course }
+    const next = [item, ...library]
+    try {
+      if (initial.issue) throw new Error()
+      localStorage.setItem(libraryKey, JSON.stringify(next))
+    } catch {
+      setNotice('Storage unavailable. This new tree will only be available until refresh.')
+    }
+    setLibrary(next)
+    switchTo(item.id)
+  }
+  const current = library.find((item) => item.id === id)
+  return (
+    <Study key={id} entry={entry} current={current} notice={notice} offline={() => switchTo('')}>
+      {(open: () => void) => (
+        <>
+          <div>
+            {library.length > 0 && (
+              <section className="paper">
+                <h3>My saved lectures</h3>
+                {library.map((item) => (
+                  <button
+                    className="link"
+                    key={item.id}
+                    onClick={() => (item.id === id ? open() : switchTo(item.id))}
+                  >
+                    {item.course.title}
+                  </button>
+                ))}
+              </section>
+            )}
+            <Material save={save} />
+          </div>
+        </>
+      )}
+    </Study>
+  )
+}
+
+function Study({
+  current,
+  entry,
+  notice,
+  offline,
+  children,
+}: {
+  current?: Library[number]
+  entry: number
+  notice: string
+  offline: () => void
+  children: (open: () => void) => React.ReactNode
+}) {
+  const [dataset] = useState(() => (current ? makeDataset(current.course) : digitalLogic))
+  const [graph] = useState(() => indexGraph(dataset.graph))
+  const [engine] = useState(() => createDiagnosticEngine(graph, dataset.lessons))
+  const concepts = dataset.graph.concepts
+  const title = (id: string) => graph.concepts.get(id)?.title ?? id
+  const defaultId = current
+    ? [...concepts].sort(
+        (a, b) =>
+          b.importance - a.importance || graph.dependents(b.id).length - graph.dependents(a.id).length,
+      )[0].id
+    : 'sync'
+  const storageKey = (key: string) => (current ? key + '.' + current.id : key)
+  const storage: ProgressStorage = {
+    getItem: (key) => localStorage.getItem(storageKey(key)),
+    setItem: (key, value) => localStorage.setItem(storageKey(key), value),
+    removeItem: (key) => localStorage.removeItem(storageKey(key)),
+  }
   const pages = ['Home', 'Study Desk', 'Knowledge Tree', 'Study Sprint', 'My Progress']
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useState(entry)
   const [reading, setReading] = useState(false)
   const [importance, setImportance] = useState<Record<string, number>>({})
   function go(index: number) {
@@ -39,18 +135,20 @@ export function App() {
       window.scrollTo(0, 0)
     })
   }
-  const [loaded] = useState(() => loadProgress(storage, digitalLogic))
+  const [loaded] = useState(() => loadProgress(storage, dataset))
   const [progress, setProgress] = useState(loaded.progress)
   const [message, setMessage] = useState(loaded.issue ?? '')
-  const [target, setTarget] = useState(progress.sessions.at(-1)?.targetId ?? 'sync')
-  const [budget, setBudget] = useState('8')
+  const [target, setTarget] = useState(progress.sessions.at(-1)?.targetId ?? defaultId)
+  const [budget, setBudget] = useState(current ? '4' : '8')
   const [busy, setBusy] = useState(false)
   const evaluating = useRef(false)
   const [minutes, setMinutes] = useState('35')
-  const [planTargets, setPlanTargets] = useState<string[]>(['sync'])
+  const [planTargets, setPlanTargets] = useState<string[]>(current ? graph.topologicalOrder : [defaultId])
   const [showPlan, setShowPlan] = useState(false)
   const session = progress.sessions.at(-1)
-  const evidence = progress.sessions.flatMap((item) => item.history.map((result) => result.evidence))
+  const evidence = progress.sessions
+    .flatMap((item) => item.history.map((result) => result.evidence))
+    .filter((e) => e.choiceId !== 'skip')
   const currentGift = session?.remainingRepairs[0]
   const plan =
     showPlan && minutes !== '' && Number.isSafeInteger(Number(minutes)) && Number(minutes) >= 0
@@ -76,7 +174,24 @@ export function App() {
     evaluating.current = true
     setBusy(true)
     try {
-      const evaluation = await offlineProvider.evaluate(session.prompt.question, choiceId)
+      setMessage('')
+      const q = session.prompt.question
+      const lesson = dataset.lessons[q.conceptId].gift
+      const evaluation = !q.written
+        ? await offlineProvider.evaluate(q, choiceId)
+        : !choiceId
+          ? skippedEvaluation
+          : await ask(
+              {
+                action: 'grade',
+                question: q.prompt,
+                answer: choiceId,
+                objective: q.competencies[0],
+                summary: graph.concepts.get(q.conceptId)!.description,
+                example: lesson.workedExample,
+              },
+              gradeSchema,
+            )
       const next = engine.record(
         session,
         choiceId,
@@ -86,8 +201,8 @@ export function App() {
       )
       replace(next)
       follow(next)
-    } catch {
-      setMessage('The answer could not be recorded. Try again.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'The answer could not be recorded. Try again.')
     } finally {
       evaluating.current = false
       setBusy(false)
@@ -105,7 +220,10 @@ export function App() {
     if (state === 'mastered') return state
     const latest = [...progress.sessions].reverse().find((s) => s.visited.includes(id))
     if (latest?.gaps.includes(id) && state === 'gap') return 'supported'
-    if (session?.pending.some((p) => p.conceptId === id) || session?.prompt?.from && prompt?.question.conceptId === id)
+    if (
+      session?.pending.some((p) => p.conceptId === id) ||
+      (session?.prompt?.from && prompt?.question.conceptId === id)
+    )
       return 'suspected'
     if (session?.suspected.includes(id) && !session.visited.includes(id)) return 'suspected'
     if (
@@ -146,7 +264,7 @@ export function App() {
     requestAnimationFrame(() => document.getElementById('lesson')?.focus())
   }
   function gift(id: string) {
-    const lesson = digitalLogic.lessons[id].gift
+    const lesson = dataset.lessons[id].gift
     return (
       <article className="gift">
         <h3>{title(id)}</h3>
@@ -183,11 +301,18 @@ export function App() {
                 </p>
                 <p>{reason}</p>
                 <p>{question.prompt}</p>
-                <p>Answer: {question.choices.find((choice) => choice.id === result.choiceId)?.text}</p>
                 <p>
-                  Score: {Math.round(result.score * 100)}% · Confidence: {Math.round(result.confidence * 100)}
-                  %
+                  Answer:{' '}
+                  {result.answer ??
+                    question.choices.find((choice) => choice.id === result.choiceId)?.text ??
+                    'Skipped'}
                 </p>
+                {result.choiceId !== 'skip' && (
+                  <p>
+                    Score: {Math.round(result.score * 100)}% · Confidence:{' '}
+                    {Math.round(result.confidence * 100)}%
+                  </p>
+                )}
                 <p>{result.feedback}</p>
                 {result.misconceptions.length > 0 && <p>Misconceptions: {result.misconceptions.join(' ')}</p>}
                 {result.missingIdeas.length > 0 && (
@@ -201,17 +326,22 @@ export function App() {
     </details>
   )
 
-  const success = last?.score === 1
-  const suggestion = gaps[0] ?? suspects[0] ?? ids.find((id) => status(id) !== 'mastered') ?? 'sync'
+  const success = last && last.score >= 0.75 && last.confidence >= 0.7
+  const suggestion = gaps[0] ?? suspects[0] ?? ids.find((id) => status(id) !== 'mastered') ?? defaultId
   return (
     <>
       <header>
         <nav>
-          <button className="logo" onClick={() => go(0)}>
+          <button className="logo" disabled={busy} onClick={() => go(0)}>
             Click<span>.</span>
           </button>
           {pages.map((p, i) => (
-            <button key={p} aria-current={page === i ? 'page' : undefined} onClick={() => go(i)}>
+            <button
+              disabled={busy}
+              key={p}
+              aria-current={page === i ? 'page' : undefined}
+              onClick={() => go(i)}
+            >
               {p}
             </button>
           ))}
@@ -219,17 +349,37 @@ export function App() {
         <Lights />
       </header>
       <main key={page} tabIndex={-1}>
-        <div role="status">{message}</div>
-        {page === 0 && (
-          <Home desk={() => go(1)} demo={() => (active ? (go(2), follow(session)) : start('sync', 8))} />
+        {notice && <p role="alert">{notice}</p>}
+        {current && (
+          <p>
+            <b>{current.course.title}</b> · Gemini study tree · Verify AI explanations and inferred links
+            against your notes.
+          </p>
         )}
-        {page === 1 && <Desk open={() => inspect('sync')} />}
+        {!reading && <div role="status">{message}</div>}
+        {page === 0 && (
+          <Home
+            desk={() => go(1)}
+            demo={() => (current ? offline() : active ? (go(2), follow(session)) : start('sync', 8))}
+          />
+        )}
+        {page === 1 && (
+          <Desk open={() => (current ? offline() : inspect('sync'))}>{children(() => go(2))}</Desk>
+        )}
         {page === 2 && (
           <>
             <h1>My Knowledge Tree</h1>
             {summary}
             <div className="split">
-              <Tree selected={target} status={status} select={inspect} session={session} />
+              <Tree
+                dataset={dataset}
+                selected={target}
+                status={status}
+                select={(id) => {
+                  if (!busy) inspect(id)
+                }}
+                session={session}
+              />
               <aside className="paper" id="lesson" tabIndex={-1}>
                 {reading && session ? (
                   <>
@@ -259,9 +409,14 @@ export function App() {
                         className={success ? 'feedback shine' : 'feedback'}
                       >
                         <strong>
-                          {success ? 'Correct!' : 'Keep practicing'} · {title(last.conceptId)}
+                          {last.choiceId === 'skip' ? 'Skipped' : success ? 'Correct!' : 'Review'} ·{' '}
+                          {title(last.conceptId)}
                         </strong>
                         <p>{last.feedback}</p>
+                        {last.misconceptions.length > 0 && (
+                          <p>Possible misconception · {last.misconceptions.join(' ')}</p>
+                        )}
+                        {last.missingIdeas.length > 0 && <p>Practice · {last.missingIdeas.join(' ')}</p>}
                         <b>
                           {status(last.conceptId) === 'mastered'
                             ? 'You made it click! Mastered'
@@ -309,6 +464,13 @@ export function App() {
                       <>
                         <h3>{title(prompt.question.conceptId)}</h3>
                         <p>{prompt.reason}</p>
+                        {current && (
+                          <details key={prompt.question.id}>
+                            <summary>Explain more simply</summary>
+                            {gift(prompt.question.conceptId)}
+                          </details>
+                        )}
+                        <div role="alert">{message}</div>
                         <QuestionForm
                           key={session.id + session.history.length}
                           question={prompt.question}
@@ -331,7 +493,7 @@ export function App() {
                         </button>
                       </>
                     )}
-                    <button className="link" onClick={() => setReading(false)}>
+                    <button disabled={busy} className="link" onClick={() => setReading(false)}>
                       Explore concepts
                     </button>
                   </>
@@ -357,6 +519,10 @@ export function App() {
                     </label>
                     <h2>{concept.title}</h2>
                     <p>{concept.description}</p>
+                    <details key={target}>
+                      <summary>Study now · explanation and worked example</summary>
+                      {gift(target)}
+                    </details>
                     <b>Prerequisites</b>
                     <p>{names(graph.directPrerequisites(target))}</p>
                     <b>Unlocks</b>
@@ -546,7 +712,8 @@ export function App() {
                 ))}
                 {checks.map((e, i) => (
                   <p key={i}>
-                    {title(e.conceptId)} · {e.score === 1 ? 'Correct' : 'Needs practice'}
+                    {title(e.conceptId)} ·{' '}
+                    {e.score >= 0.75 && e.confidence >= 0.7 ? 'Correct' : 'Needs practice'}
                   </p>
                 ))}
                 {history}
@@ -554,14 +721,14 @@ export function App() {
                   className="link"
                   disabled={busy}
                   onClick={() => {
-                    if (!window.confirm('Reset all saved Click. progress?')) return
+                    if (!window.confirm('Reset progress for this tree only?')) return
                     try {
                       resetProgress(storage)
                       setProgress(newProgress())
                       setShowPlan(false)
                       setReading(false)
-                      setTarget('sync')
-                      setPlanTargets(['sync'])
+                      setTarget(defaultId)
+                      setPlanTargets(current ? graph.topologicalOrder : [defaultId])
                       setImportance({})
                       setMessage('Progress reset.')
                     } catch {
@@ -576,7 +743,12 @@ export function App() {
           </>
         )}
       </main>
-      <footer>Click. Christmas Edition · Offline Demo — curated questions and local evaluation.</footer>
+      <footer>
+        Click. Christmas Edition ·{' '}
+        {current
+          ? 'Gemini · written answers evaluated online'
+          : 'Offline Demo — curated questions and local evaluation.'}
+      </footer>
     </>
   )
 }
