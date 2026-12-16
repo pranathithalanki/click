@@ -4,7 +4,7 @@
 
 A student wires a counter that never counts. Should they review clock signals, or have they misunderstood what a flip-flop should store? Click follows the student's answers back through a **Knowledge Tree** to find the next idea worth practising.
 
-[Read the hackathon report](Click_Hackathon_Report.pdf) | [Run locally](#run-locally) | [Follow the counter demo](#mod-8-counter-walkthrough)
+[Read the hackathon report (PDF, 1.15 MB)](Click_Hackathon_Report.pdf) | [Run locally](#run-locally) | [Follow the counter demo](#mod-8-counter-walkthrough)
 
 ![Click Knowledge Tree with the synchronous counter investigation and a next-state logic learning gift](artifacts/screenshots/gap.png)
 
@@ -29,7 +29,7 @@ An incorrect answer points to a symptom. Repeating the same advanced question ca
 Use Node.js 22.12 or newer. From the repository root in PowerShell, run
 
 ```powershell
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
@@ -90,7 +90,6 @@ flowchart TD
 
 ## Mod-8 counter walkthrough
 
-
 1. On fresh progress, select **Synchronous counters**, leave the budget at 8, and start the diagnostic.
 2. Choose `D0 = Q0, D1 = Q1, D2 = Q2`. Next-state logic should be investigated first. Answer `010, because D must copy current Q` on that question.
 3. Answer the remaining prerequisite questions correctly. A rising edge is a low-to-high transition. A D flip-flop samples D. A combinational circuit's settled output is determined by its current inputs. The mod-4 wraparound is `11 → 00`.
@@ -111,6 +110,12 @@ For one more check, select **Next-state logic** and answer its alternate diagnos
 - Saved lectures, answers and opened gifts stay in this browser's localStorage for the current origin. New sessions archive prior answers. Only the latest session resumes. Confirmed reset affects the current tree. Sprint ticks are temporary.
 - Offline scoring covers curated choices. Mastery scores are educational heuristics without clinical or scientific validation.
 
+## Deployment
+
+For the curated demo, run `npm.cmd run build` and publish the contents of `dist/` at the root of a static host. To check the build locally, run `npm.cmd exec -- vite preview` and open the printed URL. Choose **Try a little demo** and follow the [counter walkthrough](#mod-8-counter-walkthrough).
+
+The static bundle excludes the development middleware. For a hosted Gemini workflow, implement a server-side `/api/study` endpoint using the validation and provider logic in [server/study.ts](server/study.ts). Keep the API key on the server. Use the [local setup](#optional-gemini-setup) to demonstrate this workflow today.
+
 ## Verification
 
 ```powershell
@@ -121,14 +126,13 @@ npm.cmd audit
 npm.cmd audit --omit=dev
 ```
 
-All 29 Vitest tests passed across two files. Typechecking and the production build passed. The production audit reported zero vulnerabilities. The full audit reported two critical and one moderate finding in the Vitest development chain (including @vitest/mocker and tinypool). The proposed fix requires a breaking upgrade and remains pending.
+All 29 Vitest tests passed across two files. Typechecking and the production build passed. The previous production audit reported zero vulnerabilities. The previous full audit reported two critical and one moderate finding in the Vitest development chain (including @vitest/mocker and tinypool). The proposed fix requires a breaking upgrade and remains pending.
 
 Gemini tests used injected responses. Live Gemini was not verified. The screenshots come from the existing browser journey, which was not rerun for this documentation update.
 
 ### Browser QA
 
 After building, run `node scripts/journey.cjs` with Playwright available to Node and its Chromium browser installed. Optionally set CHROME_PATH to a compatible Chrome executable. The test uses a fresh browser profile, intercepts localhost requests to serve dist files, and writes real captures to [artifacts/screenshots](artifacts/screenshots). Playwright is optional external QA tooling. See BUILD_STATUS.md for results and dependency advisories.
-
 
 ## Future enhancements
 

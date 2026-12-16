@@ -36,3 +36,9 @@ Phase 4 can add validated custom material processing, PDF extraction, a server-s
 ## Phase 4 exam workflow update
 
 Local PDF extraction, text selection, Gemini generation and marking, generated graph layout, written-answer history, explanations, skip and lecture planning implemented. This supersedes the Phase 3 disabled-input description. Tested a Chrome-created PDF and missing-key response locally. Browser journey used mocked study responses. Server tests used injected responses. Live Gemini is unverified because credentials were absent. Use .env.local and npm.cmd run dev as described in README.md.
+
+## Hackathon submission
+
+The [submission PDF](Click_Hackathon_Report.pdf) contains four report pages and two illustrated appendices (1,150,240 bytes). All 12 section headings matched PROJECT_SPEC.md. PDFium rendered every page. The four appendix images matched the original Playwright captures pixel for pixel.
+
+The final documentation check passed 29 tests across two suites, TypeScript checking and the Vite production build. Rollup removed two Zod comment annotations. The browser journey was not repeated. Live Gemini and hosted deployment remain unverified.
